@@ -1,0 +1,326 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isHouseholdOwner(householdId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/households/$(householdId)) &&
+        get(/databases/$(database)/documents/households/$(householdId)).data.ownerId == request.auth.uid;
+    }
+
+    function isHouseholdMember(householdId) {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid)) ||
+        isHouseholdOwner(householdId)
+      );
+    }
+
+    // Entity validators (blueprint-synchronized)
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'activeHouseholdId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'activeHouseholdId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isValidId(data.activeHouseholdId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidHouseholdDoc(data) {
+      return data.keys().hasAll(['houseName', 'houseMode', 'weeklyGoalPoints', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['houseName', 'houseMode', 'weeklyGoalPoints', 'ownerId', 'inviteCode', 'createdAt', 'updatedAt']) &&
+        data.houseName is string && data.houseName.size() >= 1 && data.houseName.size() <= 80 &&
+        data.houseMode in ['Piso compartido', 'Pareja', 'Familia'] &&
+        data.weeklyGoalPoints is number && data.weeklyGoalPoints >= 30 && data.weeklyGoalPoints <= 1000 &&
+        isValidId(data.ownerId) &&
+        data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 24 && data.inviteCode.matches('^[A-Z0-9]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAccess(data, memberUid) {
+      return data.keys().hasAll(['uid', 'role', 'inviteCode', 'joinedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'inviteCode', 'joinedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == memberUid &&
+        data.role in ['owner', 'member'] &&
+        data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 24 && data.inviteCode.matches('^[A-Z0-9]+$') &&
+        data.joinedAt is timestamp &&
+        data.joinedAt == request.time;
+    }
+
+    function isValidHouseholdMember(data) {
+      return data.keys().hasAll(['name', 'roleLabel', 'points', 'weeklyPoints', 'completedCount', 'streakDays', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'roleLabel', 'avatarUrl', 'points', 'weeklyPoints', 'completedCount', 'streakDays', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+        data.points is number && data.points >= 0 && data.points <= 1000000 &&
+        data.weeklyPoints is number && data.weeklyPoints >= 0 && data.weeklyPoints <= 100000 &&
+        data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 100000 &&
+        data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidChoreTask(data) {
+      return data.keys().hasAll(['title', 'room', 'category', 'assigneeId', 'dayOfWeek', 'frequency', 'points', 'estimatedMinutes', 'status', 'autoRotate', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'room', 'category', 'assigneeId', 'dayOfWeek', 'frequency', 'points', 'estimatedMinutes', 'status', 'autoRotate', 'lastCompletedAt', 'lastCompletedById', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.room in ['Cocina', 'Baño', 'Salón', 'Dormitorios', 'Zonas comunes', 'Exterior'] &&
+        data.category in ['Limpieza', 'Cocina', 'Compras', 'Mantenimiento', 'Otros'] &&
+        isValidId(data.assigneeId) &&
+        data.dayOfWeek is number && data.dayOfWeek >= 0 && data.dayOfWeek <= 6 &&
+        data.frequency in ['Diaria', 'Cada 3 días', 'Semanal', 'Quincenal', 'Puntual'] &&
+        data.points is number && data.points >= 5 && data.points <= 500 &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 480 &&
+        data.status in ['pending', 'done'] &&
+        data.autoRotate is bool &&
+        (!('lastCompletedAt' in data) || (data.lastCompletedAt is string && data.lastCompletedAt.size() <= 64)) &&
+        (!('lastCompletedById' in data) || isValidId(data.lastCompletedById)) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidShoppingItem(data) {
+      return data.keys().hasAll(['name', 'quantity', 'aisle', 'urgent', 'addedById', 'bought', 'estimatedPrice', 'addedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'quantity', 'aisle', 'urgent', 'addedById', 'bought', 'boughtById', 'estimatedPrice', 'addedAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.quantity is string && data.quantity.size() >= 1 && data.quantity.size() <= 60 &&
+        data.aisle in ['Frutas y verduras', 'Lácteos y huevos', 'Despensa', 'Limpieza', 'Bebidas', 'Otros'] &&
+        data.urgent is bool &&
+        isValidId(data.addedById) &&
+        data.bought is bool &&
+        (!('boughtById' in data) || isValidId(data.boughtById)) &&
+        data.estimatedPrice is number && data.estimatedPrice >= 0 && data.estimatedPrice <= 100000 &&
+        data.addedAt is string && data.addedAt.size() >= 1 && data.addedAt.size() <= 64 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidBillReminder(data) {
+      return data.keys().hasAll(['title', 'category', 'amount', 'dueDate', 'status', 'responsibleId', 'recurring', 'splitEqually', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'category', 'amount', 'dueDate', 'status', 'responsibleId', 'paidById', 'paidAt', 'recurring', 'splitEqually', 'notes', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.category in ['Alquiler', 'Luz', 'Agua', 'Gas', 'Internet', 'Comunidad', 'Compra', 'Otros'] &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+        data.dueDate is string && data.dueDate.size() == 10 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.status in ['pending', 'paid'] &&
+        isValidId(data.responsibleId) &&
+        (!('paidById' in data) || isValidId(data.paidById)) &&
+        (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() == 10 && data.paidAt.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        data.recurring in ['Mensual', 'Bimestral', 'Puntual'] &&
+        data.splitEqually is bool &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidRewardItem(data) {
+      return data.keys().hasAll(['title', 'description', 'costPoints', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'description', 'costPoints', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.costPoints is number && data.costPoints >= 10 && data.costPoints <= 5000 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidActivityEntry(data) {
+      return data.keys().hasAll(['timestamp', 'memberId', 'type', 'summary', 'pointsDelta', 'createdAt']) &&
+        data.keys().hasOnly(['timestamp', 'memberId', 'type', 'summary', 'pointsDelta', 'createdAt']) &&
+        data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64 &&
+        isValidId(data.memberId) &&
+        data.type in ['chore', 'shopping', 'bill', 'reward', 'rotation'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240 &&
+        data.pointsDelta is number && data.pointsDelta >= -5000 && data.pointsDelta <= 5000 &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    // Users collection (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeHouseholdId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Households collection
+    match /households/{householdId} {
+      allow get: if isValidId(householdId) && isHouseholdMember(householdId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(householdId) &&
+        isVerifiedUser() &&
+        isValidHouseholdDoc(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid));
+      allow update: if isValidId(householdId) &&
+        isHouseholdMember(householdId) &&
+        isValidHouseholdDoc(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['houseName', 'houseMode', 'weeklyGoalPoints', 'updatedAt']);
+      allow delete: if isValidId(householdId) && isHouseholdOwner(householdId);
+
+      // Access subcollection (Master Gate for multi-user households)
+      match /access/{memberUid} {
+        allow get: if isValidId(householdId) && isValidId(memberUid) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(memberUid) &&
+          isVerifiedUser() &&
+          request.auth.uid == memberUid &&
+          isValidAccess(incoming(), memberUid) &&
+          (
+            (incoming().role == 'owner' && getAfter(/databases/$(database)/documents/households/$(householdId)).data.ownerId == request.auth.uid) ||
+            (incoming().role == 'member' && exists(/databases/$(database)/documents/households/$(householdId)) && incoming().inviteCode == get(/databases/$(database)/documents/households/$(householdId)).data.inviteCode)
+          );
+        allow update: if false;
+        allow delete: if isValidId(householdId) &&
+          isValidId(memberUid) &&
+          (isHouseholdOwner(householdId) || request.auth.uid == memberUid) &&
+          existing().role != 'owner';
+      }
+
+      // Household participant profiles
+      match /profiles/{profileId} {
+        allow get: if isValidId(householdId) && isValidId(profileId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(profileId) &&
+          isHouseholdMember(householdId) &&
+          isValidHouseholdMember(incoming());
+        allow update: if isValidId(householdId) &&
+          isValidId(profileId) &&
+          isHouseholdMember(householdId) &&
+          isValidHouseholdMember(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleLabel', 'avatarUrl', 'points', 'weeklyPoints', 'completedCount', 'streakDays', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(profileId) && isHouseholdMember(householdId);
+      }
+
+      // Chore tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(householdId) && isValidId(taskId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(taskId) &&
+          isHouseholdMember(householdId) &&
+          isValidChoreTask(incoming());
+        allow update: if isValidId(householdId) &&
+          isValidId(taskId) &&
+          isHouseholdMember(householdId) &&
+          isValidChoreTask(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'room', 'category', 'assigneeId', 'dayOfWeek', 'frequency', 'points', 'estimatedMinutes', 'status', 'autoRotate', 'lastCompletedAt', 'lastCompletedById', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(taskId) && isHouseholdMember(householdId);
+      }
+
+      // Shared shopping items
+      match /shopping/{itemId} {
+        allow get: if isValidId(householdId) && isValidId(itemId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(itemId) &&
+          isHouseholdMember(householdId) &&
+          isValidShoppingItem(incoming());
+        allow update: if isValidId(householdId) &&
+          isValidId(itemId) &&
+          isHouseholdMember(householdId) &&
+          isValidShoppingItem(incoming()) &&
+          incoming().addedById == existing().addedById &&
+          incoming().addedAt == existing().addedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'quantity', 'aisle', 'urgent', 'bought', 'boughtById', 'estimatedPrice', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(itemId) && isHouseholdMember(householdId);
+      }
+
+      // Bill reminders
+      match /bills/{billId} {
+        allow get: if isValidId(householdId) && isValidId(billId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(billId) &&
+          isHouseholdMember(householdId) &&
+          isValidBillReminder(incoming());
+        allow update: if isValidId(householdId) &&
+          isValidId(billId) &&
+          isHouseholdMember(householdId) &&
+          isValidBillReminder(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'dueDate', 'status', 'responsibleId', 'paidById', 'paidAt', 'recurring', 'splitEqually', 'notes', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(billId) && isHouseholdMember(householdId);
+      }
+
+      // Rewards catalog
+      match /rewards/{rewardId} {
+        allow get: if isValidId(householdId) && isValidId(rewardId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(rewardId) &&
+          isHouseholdMember(householdId) &&
+          isValidRewardItem(incoming());
+        allow update: if isValidId(householdId) &&
+          isValidId(rewardId) &&
+          isHouseholdMember(householdId) &&
+          isValidRewardItem(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'costPoints', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(rewardId) && isHouseholdMember(householdId);
+      }
+
+      // Activity history
+      match /activity/{entryId} {
+        allow get: if isValidId(householdId) && isValidId(entryId) && isHouseholdMember(householdId);
+        allow list: if isValidId(householdId) && isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) &&
+          isValidId(entryId) &&
+          isHouseholdMember(householdId) &&
+          isValidActivityEntry(incoming());
+        allow update: if false;
+        allow delete: if isValidId(householdId) && isValidId(entryId) && isHouseholdMember(householdId);
+      }
+    }
+  }
+}

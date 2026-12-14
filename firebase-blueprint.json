@@ -1,0 +1,409 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Perfil privado de cuenta autenticada en Firebase Auth (aislamiento de PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "activeHouseholdId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "activeHouseholdId", "createdAt", "updatedAt"]
+    },
+    "HouseholdDoc": {
+      "title": "HouseholdDoc",
+      "description": "Documento raíz de un hogar compartido con configuración general y código de invitación.",
+      "type": "object",
+      "properties": {
+        "houseName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "houseMode": {
+          "type": "string",
+          "enum": ["Piso compartido", "Pareja", "Familia"]
+        },
+        "weeklyGoalPoints": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["houseName", "houseMode", "weeklyGoalPoints", "ownerId", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "HouseholdAccess": {
+      "title": "HouseholdAccess",
+      "description": "Membresía de usuarios autenticados con acceso al hogar.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "inviteCode", "joinedAt"]
+    },
+    "HouseholdMember": {
+      "title": "HouseholdMember",
+      "description": "Participante doméstico dentro del hogar (puntos, rachas y avatar).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "roleLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "points": {
+          "type": "number"
+        },
+        "weeklyPoints": {
+          "type": "number"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "roleLabel", "points", "weeklyPoints", "completedCount", "streakDays", "updatedAt"]
+    },
+    "ChoreTask": {
+      "title": "ChoreTask",
+      "description": "Tarea doméstica asignada a un conviviente y un día de la semana.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "room": {
+          "type": "string",
+          "enum": ["Cocina", "Baño", "Salón", "Dormitorios", "Zonas comunes", "Exterior"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Limpieza", "Cocina", "Compras", "Mantenimiento", "Otros"]
+        },
+        "assigneeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayOfWeek": {
+          "type": "number"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["Diaria", "Cada 3 días", "Semanal", "Quincenal", "Puntual"]
+        },
+        "points": {
+          "type": "number"
+        },
+        "estimatedMinutes": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "done"]
+        },
+        "autoRotate": {
+          "type": "boolean"
+        },
+        "lastCompletedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastCompletedById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "room", "category", "assigneeId", "dayOfWeek", "frequency", "points", "estimatedMinutes", "status", "autoRotate", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Artículo de la lista de la compra compartida.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "aisle": {
+          "type": "string",
+          "enum": ["Frutas y verduras", "Lácteos y huevos", "Despensa", "Limpieza", "Bebidas", "Otros"]
+        },
+        "urgent": {
+          "type": "boolean"
+        },
+        "addedById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bought": {
+          "type": "boolean"
+        },
+        "boughtById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "estimatedPrice": {
+          "type": "number"
+        },
+        "addedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "quantity", "aisle", "urgent", "addedById", "bought", "estimatedPrice", "addedAt", "updatedAt"]
+    },
+    "BillReminder": {
+      "title": "BillReminder",
+      "description": "Factura, recibo o gasto compartido del hogar.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Alquiler", "Luz", "Agua", "Gas", "Internet", "Comunidad", "Compra", "Otros"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid"]
+        },
+        "responsibleId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paidById": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paidAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "recurring": {
+          "type": "string",
+          "enum": ["Mensual", "Bimestral", "Puntual"]
+        },
+        "splitEqually": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "amount", "dueDate", "status", "responsibleId", "recurring", "splitEqually", "updatedAt"]
+    },
+    "RewardItem": {
+      "title": "RewardItem",
+      "description": "Recompensa doméstica canjeable con puntos.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "costPoints": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "description", "costPoints", "updatedAt"]
+    },
+    "ActivityEntry": {
+      "title": "ActivityEntry",
+      "description": "Registro de actividad del hogar.",
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["chore", "shopping", "bill", "reward", "rotation"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "pointsDelta": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["timestamp", "memberId", "type", "summary", "pointsDelta", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Perfil privado del usuario autenticado (PII aislada)."
+    },
+    "/households/{householdId}": {
+      "schema": { "$ref": "#/entities/HouseholdDoc" },
+      "description": "Hogar compartido con nombre, modo y objetivo semanal."
+    },
+    "/households/{householdId}/access/{memberUid}": {
+      "schema": { "$ref": "#/entities/HouseholdAccess" },
+      "description": "Control de acceso de usuarios autenticados al hogar."
+    },
+    "/households/{householdId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/HouseholdMember" },
+      "description": "Convivientes participantes en tareas y puntos."
+    },
+    "/households/{householdId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ChoreTask" },
+      "description": "Tareas domésticas y turnos semanales del hogar."
+    },
+    "/households/{householdId}/shopping/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "Lista de la compra compartida."
+    },
+    "/households/{householdId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/BillReminder" },
+      "description": "Facturas, recibos y gastos compartidos."
+    },
+    "/households/{householdId}/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/RewardItem" },
+      "description": "Catálogo de recompensas canjeables."
+    },
+    "/households/{householdId}/activity/{entryId}": {
+      "schema": { "$ref": "#/entities/ActivityEntry" },
+      "description": "Historial cronológico de movimientos del hogar."
+    }
+  }
+}
